@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Turbo Runner</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,Tahoma,sans-serif;background:#09121c;color:#f4fbff}body{display:grid;place-items:center;min-height:100dvh;padding:16px}main{width:min(1050px,100%)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}.brand{direction:ltr;font-size:clamp(19px,4vw,30px);font-weight:900;letter-spacing:-1px}.brand span{color:#5cf8d4}.tag{font-size:12px;color:#a9bed0}#stage{position:relative;overflow:hidden;border:1px solid #32495c;border-radius:18px;background:#142a40;aspect-ratio:16/9;box-shadow:0 22px 65px #0007}canvas{width:100%;height:100%;display:block;touch-action:none}.hud{position:absolute;top:15px;left:15px;right:15px;display:flex;gap:8px;direction:ltr;pointer-events:none}.metric{min-width:76px;background:#0a1729dd;border:1px solid #7693b33b;border-radius:10px;padding:8px 12px}.metric small{display:block;color:#9db8d0;font-size:10px;letter-spacing:1px}.metric strong{font-size:22px;font-variant-numeric:tabular-nums}.hud button{pointer-events:auto;margin-left:auto;align-self:start}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#08121c91;backdrop-filter:blur(3px)}.overlay[hidden]{display:none}.panel{text-align:center;background:#101f30f2;border:1px solid #68869e66;padding:clamp(15px,4vw,34px);border-radius:22px;width:min(85%,410px);box-shadow:0 15px 65px #0007}.panel h1{font-size:clamp(24px,5vw,44px);letter-spacing:-1px;margin:0 0 10px;direction:ltr}.panel p{color:#b6cad8;margin:0 0 18px;line-height:1.6}button{font:inherit;cursor:pointer;color:#f4fbff;background:#1b2c3f;border:1px solid #486275;border-radius:10px;padding:10px 15px;touch-action:manipulation}button:hover{background:#2c4359}button:focus-visible{outline:3px solid #5cf8d4;outline-offset:3px}.primary{background:#5cf8d4;color:#071b24;border:none;font-weight:900;min-width:140px;padding:13px 24px}.primary:hover{background:#9bffe9}.controls{display:flex;direction:ltr;gap:10px;align-items:center;justify-content:center;margin-top:12px}.controls button{min-width:64px;min-height:46px;font-weight:bold}.controls .jump{min-width:112px}.footer{text-align:center;color:#a7bac8;font-size:13px;margin:12px 0 0}kbd{font:inherit;color:white}@media(max-width:600px){body{padding:9px}.hud{top:7px;left:7px;right:7px;gap:4px}.metric{min-width:48px;padding:4px 7px}.metric strong{font-size:15px}.metric small{font-size:8px}.hud button{font-size:11px;padding:6px}.panel p{font-size:12px;margin-bottom:9px}.panel{padding:10px}.primary{padding:9px 16px}.tag{display:none}#stage{aspect-ratio:4/3}}
+</style>
+</head>
+<body><main>
+<header><div class="tag">لعبة جري ثلاثية الأبعاد • تعمل دون إنترنت</div><div class="brand">TURBO<span> RUNNER</span></div></header>
+<section id="stage" aria-label="منطقة اللعبة"><canvas id="game" aria-label="مضمار اللعبة"></canvas>
+<div class="hud"><div class="metric"><small>SCORE</small><strong id="score">0</strong></div><div class="metric"><small>BEST</small><strong id="best">0</strong></div><div class="metric"><small>SPEED</small><strong id="speed">12</strong></div><button id="pause" aria-label="إيقاف مؤقت">Ⅱ</button></div>
+<div id="overlay" class="overlay"><div class="panel"><h1 id="title">TURBO RUNNER</h1><p id="message">اركض بين ثلاثة مسارات، اقفز فوق الحواجز الصفراء وتفادَ الحواجز الطويلة!</p><button class="primary" id="start">ابدأ اللعب</button></div></div>
+</section>
+<div class="controls"><button id="left" aria-label="يسار">←</button><button id="jump" class="jump">قفز ↑</button><button id="right" aria-label="يمين">→</button></div>
+<p class="footer"><kbd>← →</kbd> أو A / D للحركة • Space للقفز • P للإيقاف • R لإعادة اللعب</p>
+</main>
+<script>
+'use strict';
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=960,H=540,DPR=1;
+function resize(){const b=canvas.getBoundingClientRect(); W=b.width;H=b.height;DPR=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}
+window.addEventListener('resize',resize);resize();
+let state='ready',distance=0,speed=12,lane=0,x=0,jump=0,vy=0,obstacles=[],nextRow=24,score=0,best=0,coins=0,clock=0;
+try{best=Number(localStorage.getItem('turboRunnerBest'))||0}catch(e){}
+$('best').textContent=best;
+const road=4.8, laneWidth=2.9, pz=8, near=.35;
+function reset(){distance=0;speed=12;lane=0;x=0;jump=0;vy=0;obstacles=[];nextRow=25;score=0;coins=0;clock=0;fill();state='playing';$('overlay').hidden=true;$('pause').textContent='Ⅱ';updateHUD()}
+function fill(){while(nextRow<distance+125){let blocked=Math.floor(Math.random()*3)-1;let second=Math.random()<.36;let safe=[-1,0,1].filter(l=>l!==blocked);if(second){let i=Math.floor(Math.random()*safe.length);let b=safe.splice(i,1)[0];obstacles.push({z:nextRow,x:b*laneWidth,type:Math.random()<.6?'low':'high'})}obstacles.push({z:nextRow,x:blocked*laneWidth,type:Math.random()<.6?'low':'high'});obstacles.push({z:nextRow,x:safe[Math.floor(Math.random()*safe.length)]*laneWidth,type:'coin'});nextRow+=15+Math.random()*5}}
+function action(a){if(state!=='playing')return;if(a==='left')lane=Math.max(-1,lane-1);if(a==='right')lane=Math.min(1,lane+1);if(a==='jump'&&jump<=.001)vy=10.3}
+function show(title,message,button){$('title').textContent=title;$('message').textContent=message;$('start').textContent=button;$('overlay').hidden=false}
+function end(){state='over';best=Math.max(best,score);try{localStorage.setItem('turboRunnerBest',String(best))}catch(e){}updateHUD();show('GAME OVER','نتيجتك: '+score+' • أعلى نتيجة: '+best,'العب مرة أخرى')}
+function toggle(){if(state==='playing'){state='paused';$('pause').textContent='▶';show('PAUSED','استعد للانطلاق من مكانك.','متابعة')}else if(state==='paused'){state='playing';$('overlay').hidden=true;$('pause').textContent='Ⅱ'}}
+$('start').onclick=()=>state==='paused'?toggle():reset();$('pause').onclick=toggle;
+for(const id of ['left','right','jump'])$(id).onclick=()=>action(id);
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup',' ','a','d','w','r','p','escape','enter'].includes(k))e.preventDefault();if(e.repeat)return;if(k==='r'){reset();return}if(k==='p'||k==='escape'){toggle();return}if(k==='enter'&&state!=='playing'){state==='paused'?toggle():reset();return}if(k==='arrowleft'||k==='a')action('left');if(k==='arrowright'||k==='d')action('right');if(k===' '||k==='arrowup'||k==='w')action('jump')});
+let touch=null;canvas.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',e=>{if(!touch)return;let dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch=null;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))action(dx>0?'right':'left');else action('jump')});
+canvas.addEventListener('pointercancel',()=>touch=null);document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')toggle()});
+function updateHUD(){$('score').textContent=score;$('best').textContent=Math.max(best,score);$('speed').textContent=Math.round(speed)}
+function step(dt){clock+=dt;speed=Math.min(26,speed+dt*.34);distance+=speed*dt;let target=lane*laneWidth;let dx=target-x;x+=Math.sign(dx)*Math.min(Math.abs(dx),14*dt);vy-=25*dt;jump+=vy*dt;if(jump<=0){jump=0;vy=0}fill();for(const o of obstacles){let z=o.z-distance;if(Math.abs(z-pz)<1.2&&Math.abs(o.x-x)<1.13){if(o.type==='coin'){if(!o.got&&jump<1.8){o.got=true;coins+=25}}else if(jump<(o.type==='low'?.85:2.5)){score=Math.floor(distance)+coins;end();return}}}obstacles=obstacles.filter(o=>o.z-distance>0);score=Math.floor(distance)+coins}
+// Perspective projection from a pitched camera, with actual world-space box vertices.
+const pitch=.26,cs=Math.cos(pitch),sn=Math.sin(pitch),camY=4.3;
+function proj(x,y,z){let dy=y-camY;let depth=z*cs-dy*sn;let h=dy*cs+z*sn;let f=H*.85;return {x:W/2+x*f/depth,y:H*.46-h*f/depth,d:depth}}
+function poly(points,color,stroke){if(points.some(p=>p.d<near))return;ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}}
+function flat(x1,x2,z1,z2,y,color){poly([proj(x1,y,z1),proj(x2,y,z1),proj(x2,y,z2),proj(x1,y,z2)],color)}
+function box(x,y,z,w,h,d,pal){const X=w/2,Z=d/2;let v=[[-X,0,-Z],[X,0,-Z],[X,h,-Z],[-X,h,-Z],[-X,0,Z],[X,0,Z],[X,h,Z],[-X,h,Z]].map(v=>proj(x+v[0],y+v[1],z+v[2]));let faces=[[0,1,2,3],[1,5,6,2],[5,4,7,6],[4,0,3,7],[3,2,6,7],[4,5,1,0]].map((f,i)=>({p:f.map(j=>v[j]),c:pal[i%pal.length]}));faces.sort((a,b)=>b.p.reduce((n,p)=>n+p.d,0)-a.p.reduce((n,p)=>n+p.d,0));for(const f of faces)poly(f.p,f.c)}
+const cyan=['#32dcca','#087e91','#116b89','#1aa4ad','#aaffec','#07586c'],orange=['#f87c37','#b5432d','#943322','#d75f31','#ffd18b','#832e24'],yellow=['#ffc845','#b87b10','#bc8416','#d89721','#fff2ac','#8f681d'],dark=['#22374d','#142a3b','#152a3c','#29485c','#36546a','#122339'],white=['#e4fcff','#72b5c5','#52869d','#a1dbe5','#fff','#47788a'];
+function shadow(x,z,w,d){flat(x-w/2,x+w/2,z-d/2,z+d/2,.012,'#09121e88')}
+function draw(){ctx.setTransform(DPR,0,0,DPR,0,0);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#142a47');sky.addColorStop(.5,'#47718a');sky.addColorStop(1,'#122535');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+let horizon=H*.46-Math.tan(pitch)*H*.85;
+ctx.fillStyle='#a5d8db25';ctx.beginPath();ctx.arc(W*.78,horizon-7,H*.09,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#1b3444';ctx.fillRect(0,horizon,W,H-horizon);
+flat(-road,road,.6,150,0,'#253548');flat(-road,-road+.15,.6,150,.025,'#5cf8d4');flat(road-.15,road,.6,150,.025,'#5cf8d4');
+for(let z=144-(distance%6);z>1;z-=6){for(let lx of [-1.45,1.45])flat(lx-.04,lx+.04,Math.max(.55,z-2.5),z,.035,'#b8e1deaa');flat(-road,road,Math.max(.6,z-.03),z+.03,.015,'#ffffff0b')}
+let items=[];for(let n=Math.floor(distance/12);n<Math.floor(distance/12)+13;n++){let z=n*12-distance;if(z<3||z>145)continue;for(let s of [-1,1]){let h=3+((Math.abs(Math.sin(n*79.3+s*8.4))*7));items.push({kind:'building',z,x:s*(7.4+Math.abs(Math.sin(n*8+s))*3),h})}}
+for(let o of obstacles){let z=o.z-distance;if(z>1.2&&z<150&&!o.got)items.push({kind:o.type,z,x:o.x})}
+items.push({kind:'player',z:pz,x});items.sort((a,b)=>b.z-a.z);for(const o of items){if(o.kind==='building'){box(o.x,0,o.z,2.8,o.h,4,dark);box(o.x, o.h*.72,o.z-2.03,1.8,.12,.08,cyan)}else if(o.kind==='coin'){let h=.9+Math.sin(clock*5+o.z)*.12;shadow(o.x,o.z,.7,.5);box(o.x,h,o.z,.43,.55,.15,yellow);box(o.x,h+.13,o.z-.11,.16,.28,.06,white)}else if(o.kind==='player'){shadow(x,pz,.9,1.05);let bob=state==='playing'&&jump===0?Math.sin(clock*14)*.045:0;let leg=state==='playing'&&jump===0?Math.sin(clock*13)*.22:0;box(x-.23,jump+.06,pz+leg,.26,.58,.38,white);box(x+.23,jump+.06,pz-leg,.26,.58,.38,white);box(x,jump+.54+bob,pz,.86,.72,.52,cyan);box(x,jump+1.27+bob,pz,.69,.57,.58,cyan);box(x,jump+1.40+bob,pz-.31,.48,.18,.06,dark);box(x-.57,jump+.65,pz-leg,.22,.56,.27,cyan);box(x+.57,jump+.65,pz+leg,.22,.56,.27,cyan)}else{let h=o.kind==='low'?.85:2.5;shadow(o.x,o.z,2.05,1.2);box(o.x,0,o.z,2.05,h,1.1,o.kind==='low'?yellow:orange);box(o.x,h*.61,o.z-.56,1.65,.13,.05,dark)}}
+}
+fill();let last=performance.now();function frame(now){let dt=Math.min(.06,Math.max(0,(now-last)/1000));last=now;if(state==='playing'){while(dt>0&&state==='playing'){let s=Math.min(dt,1/120);step(s);dt-=s}updateHUD()}draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+</script>
+</body></html>
