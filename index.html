@@ -21,6 +21,7 @@
 'use strict';
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 const $=id=>document.getElementById(id);
+window.addEventListener('error',e=>{const m=document.getElementById('message');if(m)m.textContent='تعذر تشغيل اللعبة: '+(e.message||'خطأ JavaScript')+' — أرسل صورة لهذه الرسالة.';});
 let W=960,H=540,DPR=1;
 function resize(){const b=canvas.getBoundingClientRect(); W=b.width;H=b.height;DPR=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}
 window.addEventListener('resize',resize);resize();
@@ -41,6 +42,8 @@ function show(title,message,button){$('title').textContent=title;$('message').te
 function end(){state='over';best=Math.max(best,score);try{localStorage.setItem('turboRunnerBest',String(best))}catch(e){}updateHUD();show('حاول مرة ثانية','اصطدمت بعائق! أعد المرحلة وحاول جمع الحروف.','أعد المرحلة')}
 function toggle(){if(state==='playing'){state='paused';$('pause').textContent='▶';show('PAUSED','استعد للانطلاق من مكانك.','متابعة')}else if(state==='paused'){state='playing';$('overlay').hidden=true;$('pause').textContent='Ⅱ'}}
 $('start').onclick=()=>{if(state==='paused'){toggle();return}if(state==='between'){state='playing';$('overlay').hidden=true;return}if(state==='ending'){state='ending';$('overlay').hidden=true;return}reset()};
+// مسار احتياطي لزر البدء حتى لا يعتمد على خاصية onclick وحدها.
+$('start').addEventListener('click',()=>{if(state==='ready'||state==='over')reset()});
 // دعم بدء اللعب باللمس في متصفحات الجوال التي لا تطلق click بصورة موثوقة.
 $('start').addEventListener('touchend',e=>{e.preventDefault();$('start').click()},{passive:false});
 window.addEventListener('orientationchange',()=>setTimeout(resize,250));$('pause').onclick=toggle;
