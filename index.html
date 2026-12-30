@@ -40,7 +40,10 @@ function action(a){if(state==='ending'){if(a==='left')driftSteer=Math.max(-1,dri
 function show(title,message,button){$('title').textContent=title;$('message').textContent=message;$('start').textContent=button;$('overlay').hidden=false}
 function end(){state='over';best=Math.max(best,score);try{localStorage.setItem('turboRunnerBest',String(best))}catch(e){}updateHUD();show('حاول مرة ثانية','اصطدمت بعائق! أعد المرحلة وحاول جمع الحروف.','أعد المرحلة')}
 function toggle(){if(state==='playing'){state='paused';$('pause').textContent='▶';show('PAUSED','استعد للانطلاق من مكانك.','متابعة')}else if(state==='paused'){state='playing';$('overlay').hidden=true;$('pause').textContent='Ⅱ'}}
-$('start').onclick=()=>{if(state==='paused'){toggle();return}if(state==='between'){state='playing';$('overlay').hidden=true;return}if(state==='ending'){state='ending';$('overlay').hidden=true;return}reset()};$('pause').onclick=toggle;
+$('start').onclick=()=>{if(state==='paused'){toggle();return}if(state==='between'){state='playing';$('overlay').hidden=true;return}if(state==='ending'){state='ending';$('overlay').hidden=true;return}reset()};
+// دعم بدء اللعب باللمس في متصفحات الجوال التي لا تطلق click بصورة موثوقة.
+$('start').addEventListener('touchend',e=>{e.preventDefault();$('start').click()},{passive:false});
+window.addEventListener('orientationchange',()=>setTimeout(resize,250));$('pause').onclick=toggle;
 for(const id of ['left','right','jump','slide'])$(id).onclick=()=>action(id);
 $('garage').onclick=()=>{state='menu';show('🏎️ المرآب','السكن الحالي: '+skins[skin].name+' — اضغط للتبديل أو الشراء.','تبديل السكن');$('start').onclick=()=>{let n=(skin+1)%skins.length;if(owned[n])skin=n;else if(coins>=skins[n].price){coins-=skins[n].price;owned[n]=true;skin=n}persist();state='ready';show('المرآب','السكن المختار: '+skins[skin].name,'ابدأ اللعب');$('start').onclick=()=>reset()}};
 $('shop').onclick=()=>{state='menu';show('🪙 المتجر','المغناطيس مستوى '+magnetLevel+' (150 عملة للمستوى التالي) • الدرع مستوى '+shieldLevel+' (200 عملة للمستوى التالي). اضغط شراء لشراء المغناطيس أولًا ثم الدرع.','شراء تطوير');$('start').onclick=()=>{if(coins>=150&&magnetLevel<3){coins-=150;magnetLevel++}else if(coins>=200&&shieldLevel<3){coins-=200;shieldLevel++}persist();state='ready';show('المتجر','تم تحديث التطويرات.','ابدأ اللعب');$('start').onclick=()=>reset()}};
